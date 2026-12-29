@@ -411,10 +411,10 @@ fun KaraokeDisplayScreen(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 72.dp)
+                    .padding(top = 16.dp)
                     .padding(horizontal = 24.dp)
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth(),
+                    .widthIn(max = 1450.dp)
+                    .fillMaxWidth(0.97f),
         ) {
             HostSearchPanel(
                 query = query,
@@ -438,6 +438,13 @@ fun KaraokeDisplayScreen(
                 hits = hits,
                 searching = searching,
                 error = searchError,
+                playing = room.playing,
+                volume = room.volume,
+                onTogglePlay = { KaraokeSession.playPause(); bumpChrome() },
+                onNext = { KaraokeSession.skip(); bumpChrome() },
+                onRestart = { KaraokeSession.restart(); bumpChrome() },
+                onVolumeUp = { KaraokeSession.volumeUp(); bumpChrome() },
+                onVolumeDown = { KaraokeSession.volumeDown(); bumpChrome() },
                 onAdd = { hit ->
                     KaraokeSession.enqueueHost(
                         KaraokeAddRequest(
@@ -466,68 +473,155 @@ private fun HostSearchPanel(
     hits: List<KaraokeSearchHit>,
     searching: Boolean,
     error: String?,
+    playing: Boolean,
+    volume: Int,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onRestart: () -> Unit,
+    onVolumeUp: () -> Unit,
+    onVolumeDown: () -> Unit,
     onAdd: (KaraokeSearchHit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val numberRows = listOf("1","2","3","4","5","6","7","8","9","0")
+    val letterRows = listOf(
+        listOf("Q","W","E","R","T","Y","U","I","O","P"),
+        listOf("A","S","D","F","G","H","J","K","L"),
+        listOf("Z","X","C","V","B","N","M"),
+    )
+    val suggestions = listOf(
+        listOf("NHẠC VÀNG", "DJ TRIỆU"),
+        listOf("NHẠC TRẺ", "NONSTOP"),
+        listOf("NHẠC ĐỎ", "VINAHOUSE"),
+        listOf("REMIX", "BONEY"),
+        listOf("SONG CA", "MODEN TALKING"),
+    )
+
     Column(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.Black.copy(alpha = 0.72f))
-                .padding(12.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(30.dp))
+            .background(Color(0xE8172238))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
+                readOnly = true,
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Outlined.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.7f))
+                placeholder = {
+                    Text("Tên bài hát hoặc ca sĩ", color = Color.White.copy(alpha = 0.62f))
                 },
                 trailingIcon = {
                     if (searching) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = KaraokeAccent,
+                            color = Color.White,
                         )
                     }
                 },
-                placeholder = {
-                    Text(stringResource(R.string.karaoke_host_search_hint), color = Color.White.copy(alpha = 0.45f))
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                colors =
-                    OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        cursorColor = KaraokeAccent,
-                        focusedBorderColor = KaraokeAccent.copy(alpha = 0.7f),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
-                    ),
+                textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    cursorColor = Color.White,
+                    focusedBorderColor = Color.White.copy(alpha = 0.5f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
+                    focusedContainerColor = Color(0x553B4B68),
+                    unfocusedContainerColor = Color(0x553B4B68),
+                ),
             )
-            if (showClose) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Outlined.Close, contentDescription = null, tint = Color.White.copy(alpha = 0.8f))
+            SearchPanelAction("⌕", "TÌM", onSubmit)
+            SearchPanelAction("⌫", "XÓA", { onQueryChange("") })
+            SearchPanelAction("✕", "ĐÓNG", onClose, enabled = showClose)
+        }
+        Text(
+            "Nhập tên bài hát hoặc chọn gợi ý",
+            color = Color.White.copy(alpha = 0.82f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1.72f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                KeyboardKeyRow(numberRows) { key -> onQueryChange(query + key) }
+                KeyboardKeyRow(letterRows[0]) { key -> onQueryChange(query + key) }
+                KeyboardKeyRow(letterRows[1]) { key -> onQueryChange(query + key) }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    KeyboardKey("Z", Modifier.weight(1f)) { onQueryChange(query + "Z") }
+                    KeyboardKey("X", Modifier.weight(1f)) { onQueryChange(query + "X") }
+                    KeyboardKey("C", Modifier.weight(1f)) { onQueryChange(query + "C") }
+                    KeyboardKey("V", Modifier.weight(1f)) { onQueryChange(query + "V") }
+                    KeyboardKey("B", Modifier.weight(1f)) { onQueryChange(query + "B") }
+                    KeyboardKey("N", Modifier.weight(1f)) { onQueryChange(query + "N") }
+                    KeyboardKey("M", Modifier.weight(1f)) { onQueryChange(query + "M") }
+                    KeyboardKey("⌫", Modifier.weight(1f)) { onQueryChange(query.dropLast(1)) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    KeyboardKey("DẤU CÁCH", Modifier.weight(1.25f)) { onQueryChange(query + " ") }
+                    KeyboardKey("XÓA", Modifier.weight(1f)) { onQueryChange("") }
+                    KeyboardKey("TÌM", Modifier.weight(1f), accent = true, onClick = onSubmit)
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(0.9f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                suggestions.forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        pair.forEach { suggestion ->
+                            KeyboardKey(
+                                suggestion,
+                                modifier = Modifier.weight(1f),
+                                compact = true,
+                                onClick = { onQueryChange(suggestion) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(0.62f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0x55202B42))
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    KeyboardKey("↶", Modifier.weight(1f), compact = true, onClick = onRestart)
+                    KeyboardKey(if (playing) "Ⅱ" else "▶", Modifier.weight(1f), compact = true, onClick = onTogglePlay)
+                    KeyboardKey("▶▶", Modifier.weight(1f), compact = true, onClick = onNext)
+                }
+                Text("ÂM LƯỢNG  $volume%", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    KeyboardKey("−", Modifier.weight(1f), onClick = onVolumeDown)
+                    KeyboardKey("+", Modifier.weight(1f), onClick = onVolumeUp)
                 }
             }
         }
+
         if (error != null) {
-            Spacer(Modifier.height(6.dp))
             Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
         }
         if (hits.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.heightIn(max = 220.dp)) {
+            LazyColumn(Modifier.heightIn(max = 150.dp)) {
                 items(hits, key = { it.videoId }) { hit ->
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onAdd(hit) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .clickable { onAdd(hit) }.padding(vertical = 5.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -535,38 +629,75 @@ private fun HostSearchPanel(
                             model = hit.thumbnailUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier =
-                                Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.White.copy(alpha = 0.1f)),
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(7.dp))
+                                .background(Color.White.copy(alpha = 0.1f)),
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                hit.title,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                hit.channelName,
-                                color = Color.White.copy(alpha = 0.55f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+                            Text(hit.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(hit.channelName, color = Color.White.copy(alpha = 0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(
-                            stringResource(R.string.karaoke_add),
-                            color = KaraokeAccent,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Text("THÊM", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun KeyboardKeyRow(keys: List<String>, onKey: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        keys.forEach { key ->
+            KeyboardKey(key, Modifier.weight(1f), onClick = { onKey(key) })
+        }
+    }
+}
+
+@Composable
+private fun KeyboardKey(
+    label: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    accent: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .height(if (compact) 42.dp else 43.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (accent) Color(0xFF435A7D) else Color(0x663D506D))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = Color.White,
+            fontSize = if (compact) 13.sp else 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SearchPanelAction(
+    symbol: String,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Column(
+        modifier = Modifier
+            .size(width = 64.dp, height = 54.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0x663D506D))
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(symbol, color = Color.White, fontSize = 19.sp)
+        Text(label, color = Color.White.copy(alpha = 0.8f), fontSize = 9.sp)
     }
 }
 
