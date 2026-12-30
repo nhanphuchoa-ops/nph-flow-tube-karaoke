@@ -215,7 +215,8 @@ class MainActivity : ComponentActivity() {
 
         incomingIntents.handleWhenUnlocked(intent, isRestoringState = incomingIntents.isRestoring(savedInstanceState))
         if (intent?.getBooleanExtra(EXTRA_KARAOKE_MODE, false) == true) {
-            io.github.aedev.flow.karaoke.KaraokeSession.activate(this)
+            io.github.aedev.flow.karaoke.KaraokeSession
+                .activate(this)
         }
 
         // Read now, alongside the rest of startup, so the theme is usually known by the first composition.
